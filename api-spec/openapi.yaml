@@ -1,0 +1,978 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Imperium game website API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: users
+    description: User operations
+  - name: tickets
+    description: Support ticket operations
+  - name: updates
+    description: News and updates
+  - name: announcements
+    description: Announcements
+  - name: staff
+    description: Staff operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users (staff only)
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/{userId}:
+    get:
+      operationId: getUserById
+      tags: [users]
+      summary: Get user profile by ID (staff only)
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Not found
+
+  /tickets:
+    post:
+      operationId: createTicket
+      tags: [tickets]
+      summary: Submit a support ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketInput"
+      responses:
+        "201":
+          description: Ticket created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+    get:
+      operationId: listTickets
+      tags: [tickets]
+      summary: List tickets
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: type
+          schema:
+            type: string
+        - in: query
+          name: assignedTo
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: tag
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tickets list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketListResponse"
+
+  /tickets/track:
+    get:
+      operationId: trackTicket
+      tags: [tickets]
+      summary: Track a ticket by ID and email
+      parameters:
+        - in: query
+          name: ticketId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: email
+          schema:
+            type: string
+        - in: query
+          name: verificationCode
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ticket tracking info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketTrackResponse"
+        "404":
+          description: Not found
+
+  /tickets/{ticketId}:
+    get:
+      operationId: getTicket
+      tags: [tickets]
+      summary: Get a ticket by ID
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateTicket
+      tags: [tickets]
+      summary: Update ticket (staff only)
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketUpdate"
+      responses:
+        "200":
+          description: Updated ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+    delete:
+      operationId: deleteTicket
+      tags: [tickets]
+      summary: Delete ticket (owner only)
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /tickets/{ticketId}/messages:
+    get:
+      operationId: getTicketMessages
+      tags: [tickets]
+      summary: Get ticket messages
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TicketMessage"
+    post:
+      operationId: addTicketMessage
+      tags: [tickets]
+      summary: Add a message to a ticket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketMessageInput"
+      responses:
+        "201":
+          description: Message added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketMessage"
+
+  /tickets/{ticketId}/timeline:
+    get:
+      operationId: getTicketTimeline
+      tags: [tickets]
+      summary: Get ticket timeline events
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TicketTimelineEvent"
+
+  /tickets/{ticketId}/notes:
+    get:
+      operationId: getTicketNotes
+      tags: [tickets]
+      summary: Get internal staff notes (staff only)
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TicketNote"
+    post:
+      operationId: addTicketNote
+      tags: [tickets]
+      summary: Add internal note (staff only)
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketNoteInput"
+      responses:
+        "201":
+          description: Note added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketNote"
+
+  /updates:
+    get:
+      operationId: listUpdates
+      tags: [updates]
+      summary: List news updates
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: pinned
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Updates list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateListResponse"
+    post:
+      operationId: createUpdate
+      tags: [updates]
+      summary: Create a news update (staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInput"
+      responses:
+        "201":
+          description: Update created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameUpdate"
+
+  /updates/{updateId}:
+    get:
+      operationId: getUpdate
+      tags: [updates]
+      summary: Get a news update
+      parameters:
+        - in: path
+          name: updateId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameUpdate"
+    patch:
+      operationId: patchUpdate
+      tags: [updates]
+      summary: Edit a news update (staff only)
+      parameters:
+        - in: path
+          name: updateId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameUpdate"
+    delete:
+      operationId: deleteUpdate
+      tags: [updates]
+      summary: Delete a news update (staff only)
+      parameters:
+        - in: path
+          name: updateId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /announcements:
+    get:
+      operationId: listAnnouncements
+      tags: [announcements]
+      summary: List announcements
+      responses:
+        "200":
+          description: Announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Announcement"
+    post:
+      operationId: createAnnouncement
+      tags: [announcements]
+      summary: Create announcement (staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+      responses:
+        "201":
+          description: Announcement created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+
+  /announcements/{announcementId}:
+    delete:
+      operationId: deleteAnnouncement
+      tags: [announcements]
+      summary: Delete announcement (staff only)
+      parameters:
+        - in: path
+          name: announcementId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /staff/stats:
+    get:
+      operationId: getStaffStats
+      tags: [staff]
+      summary: Get staff dashboard statistics
+      responses:
+        "200":
+          description: Staff stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffStats"
+
+  /staff/logs:
+    get:
+      operationId: listAuditLogs
+      tags: [staff]
+      summary: List audit logs (staff only)
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: action
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    UserProfile:
+      type: object
+      required: [id, clerkId, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        robloxUsername:
+          type: ["string", "null"]
+        discordUsername:
+          type: ["string", "null"]
+        discordUserId:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [user, support_team, moderator, administrator, head_administrator, developer, owner]
+        createdAt:
+          type: string
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        robloxUsername:
+          type: string
+        discordUsername:
+          type: string
+        discordUserId:
+          type: string
+
+    UserListResponse:
+      type: object
+      required: [users, total, page, limit]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Ticket:
+      type: object
+      required: [id, ticketCode, type, status, robloxUsername, discordUsername, subject, reason, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        ticketCode:
+          type: string
+        type:
+          type: string
+          enum: [report_user, ban_appeal, character_death_appeal, permadeath_request]
+        status:
+          type: string
+          enum: [pending, awaiting_user_response, under_investigation, accepted, denied, resolved, closed]
+        robloxUsername:
+          type: string
+        discordUsername:
+          type: string
+        discordUserId:
+          type: ["string", "null"]
+        email:
+          type: string
+        subject:
+          type: string
+        reason:
+          type: string
+        additionalInfo:
+          type: ["string", "null"]
+        evidenceUrls:
+          type: array
+          items:
+            type: string
+        assignedTo:
+          type: ["string", "null"]
+        assignedStaffName:
+          type: ["string", "null"]
+        tags:
+          type: array
+          items:
+            type: string
+        submittedById:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    TicketInput:
+      type: object
+      required: [type, robloxUsername, discordUsername, email, subject, reason]
+      properties:
+        type:
+          type: string
+          enum: [report_user, ban_appeal, character_death_appeal, permadeath_request]
+        robloxUsername:
+          type: string
+          minLength: 1
+        discordUsername:
+          type: string
+          minLength: 1
+        discordUserId:
+          type: string
+        email:
+          type: string
+        subject:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+        additionalInfo:
+          type: string
+        evidenceUrls:
+          type: array
+          items:
+            type: string
+
+    TicketUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, awaiting_user_response, under_investigation, accepted, denied, resolved, closed]
+        assignedTo:
+          type: ["string", "null"]
+        tags:
+          type: array
+          items:
+            type: string
+
+    TicketListResponse:
+      type: object
+      required: [tickets, total, page, limit]
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    TicketTrackResponse:
+      type: object
+      required: [ticket, messages, timeline]
+      properties:
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketMessage"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketTimelineEvent"
+
+    TicketMessage:
+      type: object
+      required: [id, ticketId, content, isStaff, senderName, createdAt]
+      properties:
+        id:
+          type: integer
+        ticketId:
+          type: integer
+        content:
+          type: string
+        isStaff:
+          type: boolean
+        senderName:
+          type: string
+        senderAvatar:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    TicketMessageInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+
+    TicketTimelineEvent:
+      type: object
+      required: [id, ticketId, event, description, createdAt]
+      properties:
+        id:
+          type: integer
+        ticketId:
+          type: integer
+        event:
+          type: string
+        description:
+          type: string
+        actorName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    TicketNote:
+      type: object
+      required: [id, ticketId, content, authorName, createdAt]
+      properties:
+        id:
+          type: integer
+        ticketId:
+          type: integer
+        content:
+          type: string
+        authorName:
+          type: string
+        createdAt:
+          type: string
+
+    TicketNoteInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+
+    GameUpdate:
+      type: object
+      required: [id, title, author, category, content, pinned, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        author:
+          type: string
+        category:
+          type: string
+          enum: [patch_notes, lore_event, announcement, hotfix, major_update]
+        content:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        pinned:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    UpdateInput:
+      type: object
+      required: [title, category, content]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        author:
+          type: string
+        category:
+          type: string
+          enum: [patch_notes, lore_event, announcement, hotfix, major_update]
+        content:
+          type: string
+          minLength: 1
+        imageUrl:
+          type: string
+        pinned:
+          type: boolean
+
+    UpdatePatch:
+      type: object
+      properties:
+        title:
+          type: string
+        author:
+          type: string
+        category:
+          type: string
+          enum: [patch_notes, lore_event, announcement, hotfix, major_update]
+        content:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        pinned:
+          type: boolean
+
+    UpdateListResponse:
+      type: object
+      required: [updates, total, page, limit]
+      properties:
+        updates:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameUpdate"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Announcement:
+      type: object
+      required: [id, title, content, authorName, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        authorName:
+          type: string
+        createdAt:
+          type: string
+
+    AnnouncementInput:
+      type: object
+      required: [title, content]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        content:
+          type: string
+          minLength: 1
+
+    StaffStats:
+      type: object
+      required: [openTickets, pendingAppeals, reports, closedTickets, totalUsers, totalUpdates]
+      properties:
+        openTickets:
+          type: integer
+        pendingAppeals:
+          type: integer
+        reports:
+          type: integer
+        closedTickets:
+          type: integer
+        totalUsers:
+          type: integer
+        totalUpdates:
+          type: integer
+        ticketsByStatus:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketStatusCount"
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+
+    TicketStatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+
+    AuditLog:
+      type: object
+      required: [id, action, description, actorName, createdAt]
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+        description:
+          type: string
+        actorName:
+          type: string
+        targetType:
+          type: ["string", "null"]
+        targetId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    AuditLogListResponse:
+      type: object
+      required: [logs, total, page, limit]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
